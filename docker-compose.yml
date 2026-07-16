@@ -1,0 +1,40 @@
+version: "3.9"
+
+# Single service: one build, one container, one URL — the backend serves
+# both the API (under /api) and the built frontend from the same port.
+# See the root Dockerfile.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: stadium-guardian
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+      - SECRET_KEY=${SECRET_KEY:-change-this-secret-key-in-production}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=60
+      - DATABASE_URL=sqlite:////app/data/stadium.db
+      - USE_FIREBASE=false
+      # Not required for the single-URL setup (frontend calls the API
+      # same-origin, so it never goes through CORS at all) — kept
+      # configurable in case something else calls the API directly.
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-*}
+    volumes:
+      # Only the data directory persists across rebuilds/restarts. Mounting
+      # a volume over the whole /app directory would make Docker keep
+      # serving whatever code was in the image the first time the volume
+      # was populated — later `docker-compose build` changes would be
+      # silently ignored.
+      - app_data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  app_data:

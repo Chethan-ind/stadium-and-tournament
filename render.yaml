@@ -1,0 +1,47 @@
+# Render Blueprint — single service, single URL. The Dockerfile at the repo
+# root builds the frontend and bakes it into the same image as the backend,
+# so one Render web service serves everything.
+#
+# Deploy: Render Dashboard -> New -> Blueprint -> connect this repo.
+# Render reads this file automatically from the repo root.
+#
+# Docs: https://render.com/docs/blueprint-spec
+#
+# NOTE: SQLite on Render's default web service disk is EPHEMERAL — it's wiped
+# on every deploy/restart. This is fine for a demo, but for real persistent
+# data, either attach a Render Disk (see commented `disk:` block below) or,
+# better, switch DATABASE_URL to a managed Postgres instance. See
+# DEPLOYMENT.md for details.
+
+services:
+  - type: web
+    name: stadium-guardian
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true # Render generates a strong random secret
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: DATABASE_URL
+        value: sqlite:///./stadium.db
+      - key: USE_FIREBASE
+        value: "false"
+      # Not required for this single-service setup — the frontend calls the
+      # API same-origin, so it never goes through CORS. Left permissive in
+      # case anything else calls the API directly.
+      - key: ALLOWED_ORIGINS
+        value: "*"
+    # Uncomment to persist the SQLite file across restarts/deploys:
+    # disk:
+    #   name: stadium-data
+    #   mountPath: /app/data
+    #   sizeGB: 1
+    # (if enabled, also set DATABASE_URL to sqlite:////app/data/stadium.db)
+
